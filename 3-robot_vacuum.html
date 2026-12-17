@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f8fb">
+<meta name="description" content="在互动小屋里摆放纸箱、撒下灰尘，观察 A* 搜索如何规划路径，比较两种清扫策略的实际步数。">
+<title>扫地机器人实验室 · AI LAB 03</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#192b3f;--muted:#647789;--teal:#087e70;--line:#e3e9ed;--mint:#e1f6ef;--paper:white;--shadow:0 4px 12px #29465806,0 1px 3px #29465806}
+body{margin:0;color:var(--ink);font:15px/1.5 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f6f8fa;-webkit-tap-highlight-color:transparent}
+button,a,select{font:inherit;color:inherit;touch-action:manipulation}
+button,select{background:none;border:0;padding:0;cursor:pointer;font-weight:600}
+a{text-decoration:none}
+button{border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background .18s,color .18s,box-shadow .2s,transform .12s}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{cursor:default;opacity:.4}
+:focus-visible{outline:3px solid #0a8eae;outline-offset:3px}
+[hidden]{display:none!important}
+.ico{width:20px;height:20px;flex:none;display:block;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;fill:none}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap{width:min(1360px,93%);margin:auto}
+nav,nav>div,.row,.line,.tools,.choices,.head,.cluster{display:flex;align-items:center}
+nav,.line,.head{justify-content:space-between}
+nav{height:78px}
+nav>div{gap:12px}
+h1,h2,h3,p{margin:0}
+h1{font-size:23px;font-weight:750;letter-spacing:.02em}
+.logo{width:51px;height:51px}
+.tag{font:bold 12px/1.5 "Segoe UI",sans-serif;color:var(--teal);background:#e2f6ee;padding:3px 9px;border-radius:7px;letter-spacing:.08em}
+nav button{font-size:15px;color:#405468;padding:10px 13px}
+nav button .ico{width:19px}
+.divider{width:1px;height:21px;background:var(--line)}
+#works{position:relative}
+#library{position:absolute;min-width:234px;background:white;padding:7px;right:0;top:calc(100% + 5px);border:1px solid var(--line);box-shadow:0 8px 35px #1534551c;border-radius:15px;z-index:8}
+#library a{display:flex;align-items:center;gap:11px;padding:11px 13px;font-weight:600;border-radius:9px;font-size:14px}
+#library b{font:600 12px/1.6 monospace;opacity:.66}
+#library a[aria-current]{background:var(--mint);color:var(--teal)}
+main{padding:clamp(22px,3.4vh,44px) 0 28px}
+.deck{display:grid;grid-template-columns:minmax(0,1fr) clamp(335px,27.3vw,396px);gap:24px}
+.card{border:1px solid #dfe6ec;border-radius:23px;background:var(--paper);box-shadow:var(--shadow);min-width:0}
+.studio{display:flex;flex-direction:column;overflow:hidden}
+.stage{position:relative;flex:1;isolation:isolate;background-color:#edf3f7;background-image:radial-gradient(#d6e2e9 1px,transparent 1.15px),radial-gradient(ellipse at center,#fbfdfd 10%,#eaf1f6 100%);background-size:21px 21px,100% 100%;background-position:center}
+#map{display:block;width:100%;height:100%;position:absolute;inset:0;user-select:none;touch-action:manipulation;-webkit-user-select:none}
+.front{position:absolute;top:21px;display:flex;align-items:center;gap:8px}
+.scene{left:21px;border-radius:12px;background:white;padding:0 13px;box-shadow:0 2px 8px #2946580c;border:1px solid #dce6ec;height:43px}
+.scene .ico:first-child{color:var(--teal)}
+.scene select{position:absolute;inset:0;appearance:none;opacity:0;width:100%;height:100%}
+.scene:focus-within{outline:2px solid var(--teal)}
+.scene b{font-size:14px}
+.chev .ico{width:15px}
+#view{right:145px;height:42px;padding:0 11px;font-size:13px;color:#475c70;border:1px solid #dce6ec;background:white;gap:6px;box-shadow:0 2px 8px #29465808}
+#view .ico{width:17px}
+#view[aria-pressed=true]{color:var(--teal);background:#edfcf6;border-color:#87d5c2}
+#trail{right:21px;height:42px;padding:0 12px;background:#fffffff5;box-shadow:0 2px 8px #29465808;border:1px solid #dce6ec;font-size:13px;color:#475c70}
+.switch{width:30px;height:18px;border-radius:12px;background:#b6c4ce;padding:3px}
+.switch:after{content:"";display:block;width:12px;height:12px;border-radius:100%;background:white;transition:transform .2s}
+[aria-checked=true] .switch{background:#139984}
+[aria-checked=true] .switch:after{transform:translateX(12px)}
+.tools{background:white;border-top:1px solid var(--line);padding:16px 22px;gap:8px}
+.tools button{font-size:15px;color:#43586b;height:46px;padding:0 clamp(11px,1.25vw,20px)}
+.tools button[aria-pressed=true]{background:var(--mint);color:#047664}
+.tools .spacer{flex:1}
+.toolpic{width:25px;height:25px;flex:none}
+#undo{padding:0;width:42px}
+#reset{padding:0 10px}
+.panel{padding:26px;display:flex;flex-direction:column;gap:22px}
+h2{font-size:20px;letter-spacing:.02em}
+.pill{font-size:13px;border-radius:100px;padding:5px 12px;color:#50677e;background:#eef3f7;display:flex;align-items:center;gap:7px;font-weight:600}
+.pill:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill[data-kind=ok]{color:#087e70;background:#dff7ef}
+.pill[data-kind=warn]{color:#a35e12;background:#fff1d6}
+.metrics{display:flex;align-items:center;justify-content:space-evenly;padding:3px 0 6px;gap:15px}
+.ring{width:128px;aspect-ratio:1;display:grid;place-items:center;position:relative;flex:none}
+.ring svg{width:100%;height:100%;position:absolute;transform:rotate(-90deg)}
+#meter{transition:stroke-dashoffset .3s}
+.ring b{font-size:33px;line-height:1.15;letter-spacing:-1px}
+.ring strong{font-size:19px}
+.ring>div{text-align:center}
+.ring small{display:block;color:var(--muted);font-size:13px;margin-top:3px}
+.stats{display:grid;gap:16px}
+.stats>div>div{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;white-space:nowrap}
+.stats .ico{width:17px;height:17px}
+.stats p{font-size:15px;font-weight:500;color:#617589;line-height:1.15;margin-top:4px;font-variant-numeric:tabular-nums}
+.stats b{font-size:24px;color:var(--ink);font-weight:670}
+hr{border:0;height:1px;background:var(--line);width:100%;margin:0}
+h3{font-size:16px}
+#compare{padding:5px 0 5px 6px;font-size:14px;color:var(--teal);gap:5px}
+#compare .ico{width:17px}
+.choices{flex-direction:column;gap:11px;margin-top:13px}
+.choices button{width:100%;justify-content:flex-start;gap:13px;text-align:left;padding:14px;border:1.5px solid #dfe6eb;border-radius:14px;font-size:16px}
+.choices button>span:nth-child(2){flex:1}
+.choices small{display:block;color:var(--muted);font-size:13px;font-weight:400;margin-top:1px}
+.choices .mark{width:42px;height:42px;border-radius:12px;background:#eff3f8;color:#586e88;display:grid;place-items:center}
+.mark .ico{width:24px;height:24px}
+.choices button:after{content:"";display:block;width:17px;height:17px;box-sizing:border-box;border:1.5px solid #cbd5df;border-radius:50%;background:white}
+.choices button[aria-pressed=true]{border-color:#109984;box-shadow:inset 0 0 0 .5px #109984;background:#f0fbf7}
+.choices [aria-pressed=true] .mark{background:#d5f5e9;color:var(--teal)}
+.choices button[aria-pressed=true]:after{border:5px solid #109984}
+.speed{margin:auto 0 0}
+@media(min-width:1001px) and (min-height:841px){.panel{justify-content:space-between}.speed{margin:0}}
+.cluster{padding:4px;background:#f1f4f7;border-radius:11px;gap:2px}
+.cluster button{border-radius:8px;font-size:14px;min-width:43px;height:32px;color:#53687d}
+.cluster button[aria-pressed=true]{color:var(--teal);background:white;box-shadow:0 1px 4px #2946581c}
+.actions{display:flex;gap:12px}
+.actions button{height:55px;border-radius:14px;font-weight:650}
+.primary{flex:1;color:white;background:#098875;font-size:17px;box-shadow:0 3px 5px #11857618}
+#step{border:1px solid #cfdbe2;padding:0 17px;color:#354d60}
+#run .ico{width:19px}
+.note{display:flex;align-items:center;gap:9px;color:#607488;font-size:14px;margin:19px 4px 0;line-height:1.7}
+.note .ico{color:#ad740a;background:#fff1c7;box-sizing:content-box;padding:5px;border-radius:50%;width:17px;height:17px}
+#toast{position:absolute;max-width:90%;width:max-content;left:50%;bottom:16px;transform:translateX(-50%);padding:9px 17px;background:#203449ed;color:white;box-shadow:0 4px 15px #122f4414;font-size:14px;border-radius:13px;text-align:center;pointer-events:none}
+dialog{width:min(92%,490px);border:1px solid var(--line);border-radius:22px;color:var(--ink);padding:27px;box-shadow:0 20px 90px #0d2e4633}
+dialog::backdrop{background:#102a405e;backdrop-filter:blur(3px)}
+#close{height:34px;width:34px;background:#f3f6f8}
+#copy{color:#50667a;line-height:1.8;margin-top:13px}
+#copy h3{color:var(--ink);margin:18px 0 4px}
+#copy p{font-size:14px}
+#copy .row{gap:9px}
+#copy .row .ico{color:var(--teal)}
+#copy .result{background:#edf9f5;border-radius:12px;padding:12px 16px;margin-top:20px;color:#10685a;font-weight:600}
+.bar{height:12px;background:#edf1f4;margin-top:8px;border-radius:7px}
+.bar>div{background:#139883;height:100%;border-radius:inherit}
+.bar:last-of-type>div{background:#8299be}
+#copy .line{margin-top:20px;color:var(--ink);font-size:15px}
+@media(hover:hover){
+nav button:hover,.tools button:hover:enabled,#library a:hover,#close:hover,#step:hover:enabled,.cluster button:hover{background:#eef4f6}
+#compare:hover{color:#074e45;text-decoration:underline}
+.choices button:hover{border-color:#109984}
+.primary:hover:enabled{background:#067965}
+}
+@media(min-width:1001px){
+.stage{min-height:clamp(500px,43.2vw,660px)}
+}
+@media(max-height:840px) and (min-width:1001px){
+nav{height:67px}
+main{padding:20px 0}
+.panel{gap:16px;padding:21px 24px}
+.stage{min-height:clamp(465px,64vh,540px)}
+.ring{width:112px}.metrics{padding:0}
+.choices button{padding:11px 14px}.choices{gap:9px;margin-top:8px}
+.tools{padding:12px 18px}
+.note{margin:13px 3px 0}
+}
+@media(max-width:1150px){
+.wrap{width:95%}.deck{gap:16px}
+.tools{gap:5px;padding:12px}
+.tools button{padding:0 11px;font-size:14px;gap:5px}
+.panel{padding:20px}.front{top:14px}.scene{left:14px}#trail{right:14px}
+}
+@media(max-width:1000px){
+.wrap{max-width:820px;width:94%}nav{height:68px}main{padding-top:18px}
+.deck{grid-template-columns:100%}
+.stage{flex:none;aspect-ratio:1.42}
+.panel{display:grid;grid-template-columns:1fr 1fr;gap:15px 26px}
+.panel hr{display:none}
+.strategy{grid-column:2;grid-row:1/3}
+.choices{gap:8px;margin-top:8px}
+.choices button{padding:9px 13px}
+.metrics{padding:0}.ring{width:119px}.speed{margin:auto 0}
+.actions button{height:48px}
+}
+@media(max-width:700px){
+body{font-size:14px}
+header .wrap{width:94%}
+nav{height:60px}
+nav>div{gap:6px}nav button{font-size:13px;gap:4px;padding:8px}
+nav button .ico{width:17px}.logo{width:37px;height:37px}
+h1{font-size:18px;letter-spacing:0}
+.tag,nav .divider,#workBtn span{display:none}
+#workBtn{gap:2px;padding:8px 4px}
+#workBtn .chev{display:inline}#workBtn .chev .ico{width:13px}
+main{padding:13px 0 24px}
+.deck{gap:13px}
+.card{border-radius:17px}
+.stage{aspect-ratio:1.18}
+#map{top:35px;height:calc(100% - 37px)}
+.scene,#trail{top:10px;height:32px;font-size:12px;padding:0 9px;gap:5px;border-radius:9px}
+.scene{left:10px}.scene b{font-size:12px}.scene .ico{width:16px}
+.scene .chev .ico{width:13px}
+#trail{right:10px}
+#view{right:114px;top:10px;height:32px;font-size:12px;padding:0 8px;border-radius:9px;gap:4px}
+#view .ico{width:14px}
+#map[data-flat=true]{top:5px;height:calc(100% - 6px)}
+.switch{width:26px;height:16px}
+.switch:after{height:10px;width:10px}
+[aria-checked=true] .switch:after{transform:translateX(10px)}
+.tools{gap:3px;padding:8px;justify-content:space-evenly}
+.tools button,#reset{height:39px;gap:3px;padding:0 8px;font-size:13px}
+.toolpic{width:20px;height:20px}
+#undo,#reset{width:34px;padding:0}
+#reset span{display:none}
+.panel{display:flex;gap:15px;padding:17px}
+h2{font-size:18px}h3{font-size:15px}
+.head .pill{font-size:12px;padding:4px 10px}
+.metrics{justify-content:space-around;gap:5px}
+.ring{width:85px}.ring b{font-size:22px}.ring strong{font-size:14px}.ring small{font-size:10px;margin:0}
+.stats{display:flex;gap:clamp(18px,6vw,42px)}
+.stats>div>div{font-size:12px}.stats b{font-size:21px}.stats p{font-size:14px}
+.choices{flex-direction:row}
+.choices button{font-size:14px;gap:6px;padding:10px}
+.choices small{font-size:11px}
+.choices .mark{width:29px;height:32px;border-radius:8px}
+.choices .ico{width:19px}
+.choices button:after{display:none}.choices button[aria-pressed=true]{color:#06695b}
+.cluster button{height:30px}.actions button{font-size:15px}
+.note{margin:12px 4px;font-size:13px;align-items:flex-start}
+#toast{font-size:12px;bottom:9px;padding:6px 10px}
+dialog{padding:19px}
+}
+@media(max-width:380px){
+#view .ico{display:none}
+.tools .spacer,.tools .divider,.choices .mark{display:none}
+.tools button{font-size:12px;padding:0 5px}
+nav button{padding:5px}
+.panel{gap:12px;padding:13px}
+h1{font-size:16px}.stats{gap:14px}
+.choices button{text-align:center}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<nav class="wrap">
+<div><svg class="logo" aria-hidden="true" viewBox="-35 -37 70 70" id="logo"></svg><h1>扫地机器人实验室</h1><span class="tag">AI LAB · 03</span></div>
+<div><button id="info"><i data-icon="book"></i><span>实验指南</span></button>
+<span class="divider"></span>
+<div id="works">
+<button id="workBtn" aria-expanded="false" aria-controls="library" aria-label="作品集"><i data-icon="grid"></i><span>作品集</span><i class="chev" data-icon="down"></i></button>
+<div id="library" hidden>
+<a href="https://nnn166.github.io/naa_dooong.github.io/1-agent_using.html"><b>01</b>我的 Agent 使用记录</a>
+<a href="https://nnn166.github.io/naa_dooong.github.io/2-mlp_car.html"><b>02</b>MLP 小车学会过弯</a>
+<a href="./3-robot_vacuum.html" aria-current="page"><b>03</b>扫地机器人实验室</a>
+</div></div></div>
+</nav>
+</header>
+<main class="wrap">
+<div class="deck">
+<section class="studio card" aria-label="互动户型图">
+<div class="stage">
+<svg id="map" viewBox="0 0 940 642" tabindex="0" role="application" aria-label="清扫地图，方向键选择格子，回车使用工具，按空格开始或暂停"></svg>
+<label class="front scene"><i data-icon="house"></i><b id="house"></b><i class="chev" data-icon="down"></i>
+<select id="scene" aria-label="选择地图"><option>温馨小家</option><option>纸箱迷阵</option><option>自由布置</option></select></label>
+<button class="front" id="view" aria-pressed="false"><svg viewBox="0 0 24 24" class="ico" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5-10-5Zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg>俯视图</button>
+<button class="front" id="trail" role="switch" aria-checked="true">显示路线<span class="switch"></span></button>
+<div id="toast" role="status" hidden></div>
+</div>
+<div class="tools" aria-label="地图编辑">
+<button data-tool="dust" aria-pressed="true"><svg class="toolpic" viewBox="-23 -24 46 46"></svg>撒灰尘</button>
+<button data-tool="box" aria-pressed="false"><svg class="toolpic" viewBox="-22 -24 44 44"></svg>放纸箱</button>
+<button data-tool="erase" aria-pressed="false"><svg class="toolpic" viewBox="0 0 30 30"><path d="M3 17 16 4Q18 2 20 4L27 11Q28 13 26 15L14 27H10L3 20Q2 19 3 17Z" fill="#ffa6a6" stroke="#b65663" stroke-width="1.5"/><path d="M3 17 9 11 19 22 14 27H10L3 20Q2 19 3 17Z" fill="#e9f6ff" stroke="#65829b" stroke-width="1.5"/><path d="M17 27H27" stroke="#65829b" stroke-width="2" stroke-linecap="round"/></svg>橡皮擦</button>
+<span class="spacer"></span>
+<button id="undo" title="撤销上次编辑" aria-label="撤销上次编辑"><i data-icon="undo"></i></button><span class="divider"></span>
+<button id="reset" title="重置当前地图" aria-label="重置当前地图"><i data-icon="reset"></i><span>重置</span></button>
+</div>
+</section>
+<section class="panel card" aria-label="清扫控制台">
+<div class="head"><h2>清扫任务</h2><span class="pill" id="status" role="status">待机中</span></div>
+<div class="metrics">
+<div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="#edf2f5" stroke-width="10"/><circle id="meter" cx="60" cy="60" r="54" fill="none" stroke="#13a58a" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><div><b id="pct">0</b><strong>%</strong><small>清扫进度</small></div></div>
+<div class="stats">
+<div><div><i data-icon="spark"></i>已清扫</div><p><b id="done">0</b> / <span id="total">0</span> 处</p></div>
+<div><div><i data-icon="foot"></i>行走步数</div><p><b id="steps">0</b> 步</p></div>
+</div></div>
+<hr>
+<div class="strategy">
+<div class="line"><h3>清扫策略</h3><button id="compare"><i data-icon="chart"></i>策略对比</button></div>
+<div class="choices">
+<button data-mode="smart" aria-pressed="true"><span class="mark"><i data-icon="route"></i></span><span>智能寻路<small>A* 搜索，就近清扫</small></span></button>
+<button data-mode="sweep" aria-pressed="false"><span class="mark"><i data-icon="scan"></i></span><span>逐行扫描<small>沿地板逐行往返</small></span></button>
+</div>
+</div>
+<div class="speed line"><h3>运行速度</h3>
+<div class="cluster"><button data-speed="1" aria-pressed="true">1×</button><button data-speed="2" aria-pressed="false">2×</button><button data-speed="4" aria-pressed="false">4×</button><button data-speed="8" aria-pressed="false">8×</button></div>
+</div>
+<div class="actions"><button class="primary" id="run"></button><button id="step"><i data-icon="step"></i>单步</button></div>
+</section>
+</div>
+<div class="note"><i data-icon="bulb"></i><span id="hint"></span></div>
+</main>
+<dialog id="dialog" aria-labelledby="title"><div class="line"><h2 id="title"></h2><button aria-label="关闭" id="close"><i data-icon="x"></i></button></div><div id="copy"></div></dialog>
+<script>
+'use strict';
+
+
+const $=id=>document.getElementById(id);
+const icons={
+ book:'<path d="M12 6C9 4 5 3 2 4v15q5-1.8 10 1 5-2.8 10-1V4q-5-1-10 2v14"/>',
+ grid:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+ down:'<path d="m6 9 6 6 6-6"/>',house:'<path d="M3 10 12 3l9 7v10q0 1-1 1h-5v-7H9v7H4q-1 0-1-1Z"/>',
+ undo:'<path d="M4 10h10a6 6 0 1 1 0 12h-3M9 5l-5 5 5 5" transform="translate(0,-1)"/>',
+ reset:'<path d="M3 4v6h6M3.3 10a8.6 8.6 0 1 1 .6 6"/>',
+ spark:'<path d="M10 4Q9 12 2 13q7 1 8 9 1-8 8-9-7-1-8-9M19 2v6m-3-3h6"/>',
+ foot:'<path d="M5 13c-2-4-2-8 1-10 3-2 5 3 4 6l-1 4ZM6 16h3v1a1.5 1.5 0 1 1-3 0Zm9 0-1-5c0-5 3-7 5-4 2 3 1 7 0 9Zm0 3h3a1.5 1.5 0 0 1-3 1Z"/>',
+ chart:'<path d="M4 19V9m6 10V4m6 15v-6m5 7H2"/>',
+ route:'<circle cx="6" cy="17" r="2.7"/><circle cx="18" cy="6" r="2.7"/><path d="M9 17h7a2.7 2.7 0 0 0 0-5.4H8A2.8 2.8 0 0 1 8 6h7"/>',
+ scan:'<path d="M4 5h14q3 0 3 3.5T18 12H6q-3 0-3 3.5T6 19h14m-3-3 3 3-3 3"/>',
+ play:'<path d="M5 4a1.5 1.5 0 0 1 2.4-1.3L21 11q1.2 1 0 2L7.4 21.3A1.5 1.5 0 0 1 5 20Z" fill="currentColor" stroke="none"/>',
+ pause:'<path d="M8 5v14m8-14v14" stroke-width="5"/>',step:'<path d="m4 5 11 7-11 7ZM19 5v14"/>',
+ bulb:'<path d="M8 16c0-3-3-3-3-7a7 7 0 0 1 14 0c0 4-3 4-3 7Zm2 3h4m-3 3h2"/>',
+ x:'<path d="m6 6 12 12M6 18 18 6"/>'
+};
+const icon=k=>'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24">'+icons[k]+'</svg>';
+document.querySelectorAll('[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon));
+
+// Each tile has a unit square footprint. Height is measured in projected pixels.
+const W=14,H=11,N=W*H,SX=33.5,SY=19.4,OX=420,OY=106;
+const pt=(x,y,z=0)=>[+(OX+(x-y)*SX).toFixed(2),+(OY+(x+y)*SY-z).toFixed(2)];
+let flat=false;
+const key=(x,y)=>x+y*W, X=k=>k%W, Y=k=>Math.floor(k/W);
+const gridSize=48,gridX=(940-W*gridSize)/2,gridY=84;
+const center=k=>flat?[gridX+(X(k)+.5)*gridSize,gridY+(Y(k)+.5)*gridSize]:pt(X(k)+.5,Y(k)+.5);
+const wrap=(body,attr='')=>'<g '+attr+'>'+body+'</g>';
+const at=([x,y],body,s=1)=>wrap(body,'transform="translate('+x+' '+y+') scale('+s+')"');
+const path=(d,fill,other='')=>'<path d="'+d+'" fill="'+fill+'" '+other+'/>';
+const oval=(x,y,rx,ry,fill,a=1)=>'<ellipse cx="'+x+'" cy="'+y+'" rx="'+rx+'" ry="'+ry+'" fill="'+fill+'" opacity="'+a+'"/>';
+const poly=(p,fill,a=1)=>'<polygon points="'+p.join(' ')+'" fill="'+fill+'" opacity="'+a+'"/>';
+const stroke=(d,c,w=1)=>path(d,'none','stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round"');
+const line=(a,b,c,w)=>stroke('M'+a+'L'+b,c,w);
+const tile=(x,y,w=1,h=1,z=0,c='#fff',a=1)=>poly([pt(x,y,z),pt(x+w,y,z),pt(x+w,y+h,z),pt(x,y+h,z)],c,a);
+const shade=(x,y,w,h)=>tile(x-.05,y-.04,w+.19,h+.24,0,'#78441f',.12)+tile(x,y,w+.09,h+.09,0,'#734228',.12);
+function box(x,y,w,h,z,t,top,left,right){
+ const a=x+w,b=y+h,d=z+t;
+ return poly([pt(x,b,z),pt(a,b,z),pt(a,b,d),pt(x,b,d)],left)+
+ poly([pt(a,b,z),pt(a,y,z),pt(a,y,d),pt(a,b,d)],right)+
+ tile(x,y,w,h,d,top)+line(pt(x,b,d),pt(a,b,d),'#ffffff66',.9);
+}
+function soft(x,y,w,h,z,t,top,left,right,r=.13){
+ let a=x+w,b=y+h,d=z+t;
+ r=Math.min(w/2,h/2,r);
+ let p=(x1,y1,z1=d)=>pt(x1,y1,z1);
+ const topPath=(z1)=>'M'+p(x+r,y,z1)+'L'+p(a-r,y,z1)+'Q'+p(a,y,z1)+' '+p(a,y+r,z1)+'L'+p(a,b-r,z1)+'Q'+p(a,b,z1)+' '+p(a-r,b,z1)+'L'+p(x+r,b,z1)+'Q'+p(x,b,z1)+' '+p(x,b-r,z1)+'L'+p(x,y+r,z1)+'Q'+p(x,y,z1)+' '+p(x+r,y,z1)+'Z';
+ let base=path(topPath(z),left)+path('M'+p(x,b-r)+'L'+p(x,b-r,z)+'Q'+p(x,b,z)+' '+p(x+r,b,z)+'L'+p(a-r,b,z)+'L'+p(a-r,b)+'Z',left)+
+ path('M'+p(a-r,b,z)+'Q'+p(a,b,z)+' '+p(a,b-r,z)+'L'+p(a,y+r,z)+'L'+p(a,y+r)+'L'+p(a-r,b)+'Z',right);
+ return base+path(topPath(d),top,'stroke="#ffffff70" stroke-width=".9"');
+}
+const wood=['#edb77d','#c48350','#ab6b42'],birch=['#ffe0aa','#dea773','#c18a58'],milk=['#fffdf4','#ece4d9','#d3c7be'];
+function star(x,y,r,c){return at([x,y],path('M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10Z',c),r/10)}
+const dust=oval(0,4,18,8,'#b77632',.15)+
+ path('M-13 5Q-18 0-12-5Q-12-11-5-10Q1-16 7-9Q16-10 14-2Q21 5 11 8Q6 12 1 9Q-9 14-13 5Z','#c27a33','stroke="#fff4d1" stroke-width="2"')+
+ path('M-12 0Q-15-4-8-5Q-8-10-3-9Q3-13 6-6Q12-8 12-3Q16 2 10 3L1 1Q-8 5-12 0','#eea143')+
+ oval(-6,-4,3,2,'#ffd37c')+oval(6,4,2.2,1.6,'#9a5625')+oval(-16,-10,2.4,2.4,'#ad6522')+
+ oval(16,10,2.8,2.1,'#ad6522')+oval(-17,8,2.3,2.1,'#9d632b')+oval(12,-14,2.2,2.2,'#c98736');
+function carton(){
+ return poly([[-18,-6],[0,-16],[18,-6],[18,8],[0,19],[-18,8]],'#f1ad64')+
+ path('M-18-6L0 4V19L-18 9Z','#d7904d')+path('M18-6L0 4V19L18 9Z','#ae6235')+
+ path('M-18-6L0-17 18-6 0 4Z','#fed28d')+path('M-12-10 -6-13 12-3 12 4 6 7 6 0Z','#ffedb6')+
+ stroke('M-18 9V-6L0-17 18-6V9L0 19ZM-18-6L0 4 18-6M0 4V19','#945431',1.15)+stroke('M-13 4l6 3','#fff1c8',2.3);
+}
+const robot=oval(0,3,30,16,'#273b56',.2)+
+ stroke('M-18-1l-12 6m10-4-4 11M18-1l12 6m-10-4 4 11','#324f61',3.6)+
+ path('M-26-12V0A26 16 0 0 0 26 0V-12','#203749')+
+ path('M-26-13V-4A26 16 0 0 0 26-4V-13','#8ccdc9')+
+ oval(0,-12,26,16,'#faffff')+oval(0,-12,22,13,'#d8f3f2')+oval(-1,-13,21,12,'#fff')+
+ path('M-18-5Q0 3 18-5V3Q0 14-18 3Z','#122d41')+
+ oval(-7,2,2,3,'#65ffdf')+oval(7,2,2,3,'#65ffdf')+
+ oval(0,-17,10,5.8,'#7cb9b7')+oval(0,-20,10,5.8,'#18aa94')+oval(0,-21,6.5,3.1,'#40d5b4')+
+ stroke('M-2-8h4','#11a588',2.4);
+$('logo').innerHTML=oval(0,2,32,22,'#ccf3e7')+at([0,4],robot,.99)+star(24,-22,10,'#efac32')+star(-25,-17,6,'#129d85');
+document.querySelector('[data-tool=dust] svg').innerHTML=dust;
+document.querySelector('[data-tool=box] svg').innerHTML=carton();
+function plant(x,y,z=0,s=1){
+ let leaves='';
+ for(const [angle,scale,c] of [[-60,.95,'#468e5b'],[53,.96,'#21785c'],[21,1.1,'#40965e'],[-22,1.04,'#69ac66'],[-82,.71,'#74b768'],[76,.74,'#51a967'],[-38,.69,'#287e52'],[5,.79,'#81bd62'],[43,.62,'#579d50']]){
+   leaves+=wrap(path('M0 0Q-17-15 0-36Q16-14 0 0',c)+stroke('M0-1Q-2-13 0-27','#c0df8d88',1.1),'transform="translate(0 -19) rotate('+angle+') scale('+scale+')"');
+ }
+ return at(pt(x,y,z),oval(1,1,17,8,'#5c4320',.18)+path('M-14-20L-11-2Q0 8 11-2L14-20Z','#fdf6e6')+path('M3-15Q7-5 0 3Q10 2 11-2L14-20Z','#cfbeb0')+oval(0,-20,14,7,'#fff')+oval(0,-20,11,5,'#735241')+leaves,s);
+}
+function lamp(x,y,z){
+ return at(pt(x,y,z),oval(0,0,8,4,'#aa7550')+stroke('M0-1V-20','#916341',3)+path('M-13-13L-9-29H9L13-13Q0-4-13-13','#ffbf58')+oval(0,-29,9,4,'#ffebac')+path('M-9-27L-13-13Q-10-10 2-10L0-25','#ffdb77'));
+}
+function art(x,y,z,side,kind=0,s=1){
+ const a=pt(x,y,z),trans='transform="matrix('+s+' '+(side?-.58:.58)*s+' 0 '+s+' '+a.join(' ')+')"';
+ const pic=kind===1?'<circle cx="4" cy="-7" r="10" fill="#ef985d"/><path d="M-13 16V8A9 9 0 0 1 5 8V16Z" fill="#efb446"/><path d="M3 16V0A12 12 0 0 1 13 11V16Z" fill="#348d84"/>':
+ '<circle cx="-6" cy="-8" r="6" fill="#ffbd57"/><path d="M-13 16V1Q-3-9 13 6V16Z" fill="#91ccb4"/><path d="M-13 16V10Q-8 14 3 5Q12-2 13 3V16Z" fill="#317f78"/>';
+ return wrap('<rect x="-20" y="-24" width="40" height="50" fill="#926349"/><rect x="-19" y="-24" width="38" height="48" fill="#e4b47f"/><rect x="-16" y="-21" width="32" height="42" fill="#fffcef"/>'+pic,trans);
+}
+function windowPane(y){
+ let a=pt(.05,y,44);
+ return wrap('<rect x="-52" y="-31" width="104" height="64" fill="#bcaa92"/><rect x="-50" y="-31" width="100" height="62" fill="#fffff8"/><rect x="-46" y="-27" width="92" height="54" fill="#aae0f5"/>'+
+ path('M-46-5Q-36-15-30-10Q-23-26-14-10Q-8-12-7-5Z','#edfbff')+
+ path('M-46 12Q-32-10 4 14Q23-6 46 4V27H-46Z','#96cdb0')+path('M-46 19Q-26 9 0 20Q29 3 46 16V27H-46Z','#6db598')+
+ stroke('M0-29V28M-48-2H48','#fffffa',4)+
+ path('M-53-33H-33Q-33-5-43 4L-36 28H-52ZM53-33H33Q33-5 43 4L36 28H52Z','#e6ae57')+
+ stroke('M-45-30L-47 1M45-30L47 1','#ffd783',5),'transform="matrix(1 -.58 0 1 '+a.join(' ')+')"')+box(.02,y-1.6,.25,3.2,9,5,...milk);
+}
+function sofa(){
+ let a=shade(.1,4,1.8,4)+soft(.09,4,1.77,4,4,20,'#78c5ae','#3b9986','#258675',.24);
+ for(let i=0;i<3;i++){
+   a+=soft(.11,4.05+i*1.31,.54,1.3,19,31,'#99dfbd','#69bba5','#54ad95',.2);
+   a+=soft(.6,4.35+i*1.1,1.26,1.09,20,10,'#8dd8bc','#5ab79d','#49a88f',.16);
+ }
+ for(const y of [4,7.62])a+=soft(.14,y,1.76,.4,16,23,'#9addc3','#60b89f','#45aa90',.2);
+ for(const [y,c,edge] of [[4.98,'#ffcc66','#d99433'],[6.9,'#fff6da','#d5c3a5']]){
+  a+=at(pt(.85,y,40),wrap(path('M-15-11Q-5-8 11-14Q18-7 15 10Q8 14-10 15Q-17 5-15-11Z',c,'stroke="'+edge+'" stroke-width="1.3"')+stroke('M-10-7Q-2-5 8-10','#fff9',2.5),'transform="skewY(-25) rotate(-10)"'));
+ }
+ return a;
+}
+function table(){
+ let a=shade(3.03,5.03,.94,1.94);
+ for(let i of [3.2,3.8])for(let j of [5.25,6.75])a+=box(i-.05,j-.05,.1,.1,0,15,...wood);
+ a+=soft(2.94,5,1.12,2,14,6,...birch,.4)+box(3.23,6,.54,.54,20,3,'#4d96ab','#ffeeda','#387484')+tile(3.33,6.12,.23,.31,23.4,'#fff7cf');
+ return a+plant(3.52,5.5,20,.36);
+}
+function tv(){
+ let a=shade(1,.06,3,.82)+box(1,.06,3,.8,3,15,...wood);
+ for(let i=0;i<3;i++)a+=box(1.05+i,.85,.9,.055,5,11,...birch)+line(pt(1.42+i,.92,13),pt(1.6+i,.92,13),'#985f39',2);
+ return a+box(2,.28,1,.33,18,3,'#405065','#1b2a3f','#374352')+box(2.4,.38,.2,.1,19,9,'#394662','#233448','#233448')+
+ box(1.28,.3,2.45,.11,25,46,'#485c70','#26354a','#14202b')+tile(1.29,.32,2.4,.08,71,'#485b65')+
+ poly([pt(1.36,.42,29),pt(3.64,.42,29),pt(3.64,.42,68),pt(1.36,.42,68)],'#344966')+
+ poly([pt(1.36,.42,29),pt(1.74,.42,29),pt(2.76,.42,68),pt(1.36,.42,68)],'#415979')+plant(3.8,.5,18,.37);
+}
+function bed(){
+ let a=shade(9,.05,3,3.94)+box(9,0,3,.2,4,51,...wood)+box(9,.16,3,3.83,2,13,...wood)+soft(8.98,.18,3.04,3.77,14,12,...milk,.2);
+ for(let x of [9.16,10.56])a+=soft(x,.32,1.28,.78,25,11,'#fffdf4','#f0e9df','#c4c6cf',.28);
+ a+=soft(8.95,1.22,3.1,2.8,14,16,'#87b9ea','#6496cc','#517eb6',.14)+soft(8.92,1.24,3.16,.56,20,14,'#c2def8','#a7caec','#8aafd8');
+ for(let j=0;j<4;j++)for(let i=0;i<5;i++)a+=at(pt(9.34+i*.57,2.12+j*.5,30.5),path('M-3 0L0-2 3 0 0 2Z','#cae5ff'));
+ return a+soft(8.9,3.27,3.2,.63,12,21,'#ffc76b','#e8a250','#d7944a',.09)+tile(8.91,3.4,3.17,.06,33.2,'#ffefc4');
+}
+function kitchen(){
+ let a=shade(8,6,3,1)+box(8,6,3,.94,0,30,'#b2d6d1','#79b7b1','#54978f');
+ for(let i=0;i<3;i++)a+=box(8.05+i,6.92,.9,.065,4,23,'#c5ded7','#9aced0','#689c9a')+line(pt(8.35+i,7,23),pt(8.65+i,7,23),'#45797d',2);
+ a+=box(7.96,5.95,3.08,1.1,29,5,...milk)+tile(8.12,6.08,.83,.82,34.4,'#505460');
+ for(let d of [.32,.7])a+=at(pt(8+d,6.45,35),oval(0,0,8,4.5,'#1f3344')+oval(0,0,5,2.7,'#657681'));
+ return a+tile(9.85,6.1,1,.8,34.5,'#b2bbc1')+tile(9.94,6.17,.82,.64,35,'#7f98a1')+at(pt(10.45,6.15,35),stroke('M0 0V-12Q0-20-7-17T-14-9','#506c76',4)+stroke('M0-3V-14Q-1-19-6-17','#c6d7e0',2))+plant(9.33,6.43,34,.36);
+}
+function dining(){
+ let a=shade(10.2,9,3.6,1);
+ for(const x of [10.1,13.08]){
+   for(const y of [9.12,9.8])a+=box(x+.1,y,.12,.1,0,16,...wood)+box(x+.65,y,.1,.1,0,16,...wood);
+   a+=soft(x,9.05,.8,.9,14,6,'#ffcb67','#da883a','#c57532')+soft(x+(x>12?.69:0),9.02,.14,.96,16,23,'#ffc25f','#eead50','#e59b3f');
+ }
+ a+=box(11.74,9.28,.5,.5,0,25,...wood)+soft(10.95,8.87,2.1,1.27,24,6,...birch,.45);
+ for(let x of [11.42,12.58])a+=at(pt(x,9.5,31),oval(0,1,14,8,'#d89654')+oval(0,0,14,8,'#fff')+oval(0,0,10,5,'#d5e3e9'));
+ return a+plant(12,9.43,31,.43);
+}
+
+const cells=Array.from({length:N},(_,i)=>i);
+const blocked=new Set();
+function sceneBase(index){
+ blocked.clear();
+ function furniture(x,y,w,h,draw){
+   for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)blocked.add(key(i,j));
+   objects+=wrap(draw,'data-solid="true"');
+ }
+ const home=index===0;
+ let objects='';
+ let base='<defs><filter id="shadow" x="-30%" y="-60%" width="160%" height="230%"><feGaussianBlur stdDeviation="13"/></filter></defs>';
+ base+=wrap(tile(0,0,W,H,-29,'#324b65',.26),'filter="url(#shadow)"');
+ base+=box(-.25,-.25,W+.5,H+.5,-21,18,'#f3f7f7','#a8bdc9','#86a1b2')+box(-.25,-.25,W+.5,H+.5,-6,6,'#fffffa','#dce6e8','#b6cbd4');
+ const woodTones=['#f7d8ac','#f5d3a4','#f8dbb3','#f9dab0','#f5d5a6','#f7d8b0'];
+ for(let j=0;j<H*2;j++)for(let i=j%3-3;i<W;i+=3){
+    const x=Math.max(0,i),w=Math.min(W,i+3)-x;
+    if(w>0)base+=tile(x,j/2,w-.016,.486,0,woodTones[(j*7+(i+3)*5)%6]);
+ }
+ if(home){
+    base+=tile(8,0,6,6,0,'#fef3e6',.35);
+    for(let x=8;x<W;x++)for(let y=6;y<H;y++)base+=tile(x,y,1,1,0,(x+y)%2?'#d2e4df':'#e2efea');
+    base+=tile(1,3,4.55,5.66,0,'#dfb57d')+tile(1,3,4.5,5.6,1,'#fff3dc')+tile(1.14,3.14,4.22,5.32,1,'#e1b680')+tile(1.2,3.2,4.1,5.2,1,'#fff3dc');
+    for(let i=0;i<9;i++)base+=tile(1.22,3.42+i*.57,4.05,.2,1,'#f2dbb9',.7);
+ }
+ for(let x=1;x<W;x++)base+=line(pt(x,0),pt(x,H),'#a275443a',1.1);
+ for(let y=1;y<H;y++)base+=line(pt(0,y),pt(W,y),'#a275443a',1.1);
+ base+=box(-.25,-.25,W+.5,.27,0,87,'#ffffff','#f8f5e9','#9cb5c8')+
+       box(-.25,0,.27,H+.25,0,87,'#ffffff','#adc0ce','#dae6ed')+
+       box(0,.02,W,.085,0,7,...milk)+box(.02,0,.085,H,0,7,...milk)+
+       tile(.08,.08,W-.1,.21,0,'#9d6e52',.14)+tile(.08,.08,.22,H-.1,0,'#9d6e52',.14);
+ if(home){
+    base+=windowPane(2.28)+art(.07,5.49,64,true,1,.78)+art(.07,6.85,63,true,0,.78)+art(5.29,.08,50,false,1,1.03)+art(10.5,.1,68,false,0,.66);
+    furniture(0,0,1,1,plant(.52,.5,0,1.03));
+    furniture(1,0,3,1,tv());
+    furniture(0,4,2,4,sofa());
+    furniture(3,5,1,2,table());
+    furniture(0,9,1,1,plant(.5,9.5,0,1.25));
+    for(let [j,h] of [[0,3],[5,2],[9,2]]){
+      let z=j===0?57:27;
+      furniture(7,j,1,h,shade(7.2,j,.57,h)+box(7.2,j,.57,h,0,z,'#fffef8','#acc2cd','#cedce4'));
+    }
+    furniture(8,0,1,1,box(8.06,.04,.88,.82,0,19,...birch)+lamp(8.5,.43,19));
+    furniture(9,0,3,4,bed());
+    furniture(12,0,1,1,box(12.11,.04,.88,.82,0,19,...birch)+plant(12.55,.48,19,.76));
+    furniture(8,6,3,1,kitchen());
+    furniture(13,6,1,1,plant(13.5,6.5,0,1.08));
+    furniture(10,9,4,1,dining());
+ }else{
+    base+=windowPane(3)+windowPane(8)+art(3.5,.1,46,false,1,1.2)+art(5.3,.1,46,false,0,1.2)+art(11.3,.1,46,false,1,1.2);
+ }
+ if(flat){
+   base='<rect x="126" y="76" rx="12" width="688" height="544" fill="#acbdc6"/>';
+   objects='';
+   for(const k of cells){
+     const [x,y]=center(k),solid=blocked.has(k);
+     base+='<rect x="'+(x-24)+'" y="'+(y-24)+'" width="48" height="48" stroke="#d8c7b4" fill="'+(solid?'#78929c':X(k)>=8&&Y(k)>=6&&home?'#e5f2ee':'#fff0d9')+'"/>';
+     if(solid)base+=at([x,y],stroke('M-10 4L4-10M-2 10L10-2','#99b1b7',3));
+   }
+ }
+ return base+'<g id="trace"></g><g id="future"></g><g id="decor">'+objects+'</g><g id="boxes"></g><g id="dots"></g><g id="hover" pointer-events="none"></g><g id="bot" pointer-events="none">'+(flat?at([0,5],robot,.8):robot)+'</g><g id="fx" pointer-events="none"></g>';
+}
+const layouts=[
+ {start:[4,8],dirt:[[1,2],[4,1],[5,5],[2,6],[1,9],[6,3],[9,4],[12,4],[13,2],[8,9],[8,7],[12,7]],boxes:[]},
+ {start:[1,9],dirt:[[1,1],[1,5],[4,3],[4,8],[6,1],[7,7],[9,4],[9,10],[10,2],[13,5],[13,9]],boxes:cells.filter(k=>[2,5,8,11].includes(X(k))&&(X(k)%2?Y(k)>1:Y(k)<9)).map(k=>[X(k),Y(k)])},
+ {start:[6,5],dirt:[],boxes:[]}
+];
+const map=$('map'), reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let pos,dirt,boxes,steps,done,visited,historyPath,mode='smart',running=false,speed=1,tool='dust',trails=true;
+let startState,edits=[],plan=[],timer=null,toastTimer,hoverCell=-1,keyboard=false;
+const toSet=list=>new Set(list.map(([x,y])=>key(x,y)));
+function drawItems(){
+ $('boxes').innerHTML=[...boxes].map(k=>wrap(at(center(k),oval(0,4,20,11,'#724520',.16)+carton(),flat?1.08:1.39),'data-cell="'+k+'"')).join('');
+ $('dots').innerHTML=[...dirt].map(k=>wrap(at(center(k),dust,1.03),'data-cell="'+k+'"')).join('');
+}
+function drawPath(){
+ const points=list=>list.map(k=>center(k).join(',')).join(' ');
+ const track=(list,c,w,dash='')=>'<polyline points="'+points(list)+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-dasharray="'+dash+'" stroke-linejoin="round" fill="none"/>';
+ $('trace').innerHTML=trails&&historyPath.length>1?track(historyPath.slice(-600),'#11a69665',5):'';
+ let route=[pos,...plan];
+ $('future').innerHTML=trails&&plan.length?track(route,'#fff9',7)+track(route,'#008b7c',4,'7 8'):'';
+}
+function drawBot(animate=false){
+ const [a,b]=center(pos);
+ const style=$('bot').style;
+ style.transition=animate&&!reduced?'transform '+(duration()*.88)+'ms linear':'none';
+ style.transform='translate('+a+'px,'+b+'px)';
+}
+function preview(k){
+ hoverCell=k;
+ if(k<0||blocked.has(k)||k===pos){$('hover').innerHTML='';return}
+ const [x,y]=center(k);
+ $('hover').innerHTML=path(flat?'M'+[x-23,y-23]+'h46v46h-46Z':'M'+pt(X(k),Y(k))+'l33.5 19.4 -33.5 19.4 -33.5-19.4Z',tool==='erase'?'#f8736b66':'#00b9954d','stroke="#138970" stroke-width="2"')+
+ (!boxes.has(k)&&!dirt.has(k)&&tool!=='erase'?wrap(at([x,y],tool==='box'?carton():dust),'opacity=".68"'):'');
+}
+function cleanFx(k){
+ if(reduced)return;
+ const effect=document.createElementNS('http://www.w3.org/2000/svg','g');
+ effect.innerHTML=at(center(k),star(-27,-14,10,'#ffb01c')+star(24,-21,13,'#fff')+star(9,-32,9,'#ffbb24'));
+ $('fx').appendChild(effect);
+ effect.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,offset:.35},{opacity:0,transform:'translateY(-22px)'}],{delay:duration()*.65,duration:470}).onfinish=()=>effect.remove();
+}
+function cellAt(event){
+ const drawn=event.target.closest('[data-cell]');
+ if(drawn)return Number(drawn.dataset.cell);
+ if(event.target.closest('[data-solid]'))return -2;
+ const m=map.getScreenCTM();
+ if(!m)return -1;
+ const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(m.inverse());
+ const u=(p.x-OX)/SX,v=(p.y-OY)/SY;
+ let x=Math.floor((v+u)/2),y=Math.floor((v-u)/2);
+ if(flat){x=Math.floor((p.x-gridX)/gridSize);y=Math.floor((p.y-gridY)/gridSize)}
+ return x>=0&&x<W&&y>=0&&y<H?key(x,y):-1;
+}
+
+
+
+// Both policies use the same four-connected grid. Distances are measured in steps.
+const adjacent=cells.map(k=>[X(k)<W-1?k+1:-1,Y(k)>0?k-W:-1,X(k)>0?k-1:-1,Y(k)<H-1?k+W:-1].filter(q=>q>=0));
+const rows=cells.map(k=>Y(k)%2?key(W-1-X(k),Y(k)):k);
+const passable=(k,walls)=>!blocked.has(k)&&!walls.has(k);
+function flood(start,walls){
+ const seen=new Set([start]);
+ for(const k of seen)for(const n of adjacent[k])if(passable(n,walls))seen.add(n);
+ return seen;
+}
+function aStar(start,targets,walls){
+ const h=k=>{
+   let d=Infinity;
+   for(const target of targets)d=Math.min(d,Math.abs(X(k)-X(target))+Math.abs(Y(k)-Y(target)));
+   return d;
+ };
+ const open=new Set([start]),g=Array(N).fill(Infinity),f=[],parent=[];
+ g[start]=0;f[start]=h(start);
+ while(open.size){
+   let k;
+   for(const n of open)if(k===undefined||f[n]<f[k]||(f[n]===f[k]&&g[n]>g[k]))k=n;
+   if(targets.has(k)){
+     const route=[];
+     for(let n=k;n!==start;n=parent[n])route.push(n);
+     return route.reverse();
+   }
+   open.delete(k);
+   for(const n of adjacent[k]){
+     if(passable(n,walls)&&g[k]+1<g[n]){
+       parent[n]=k;g[n]=g[k]+1;f[n]=g[n]+h(n);open.add(n);
+     }
+   }
+ }
+ return [];
+}
+function makePlan(policy,k,spots,walls,seen,accessible=flood(k,walls)){
+ const reachable=new Set([...spots].filter(v=>accessible.has(v)));
+ if(!reachable.size)return [];
+ if(policy==='sweep'){
+   const target=rows.find(n=>accessible.has(n)&&(!seen.has(n)||spots.has(n)));
+   return aStar(k,new Set([target]),walls);
+ }
+ return aStar(k,reachable,walls);
+}
+function simulate(policy,state){
+ const remaining=new Set(state.dirt),seen=new Set([state.pos]),area=flood(state.pos,state.boxes);
+ let k=state.pos,moves=0;
+ while(remaining.size){
+   const route=makePlan(policy,k,remaining,state.boxes,seen,area);
+   if(!route.length)break;
+   for(const n of route){
+     k=n;moves++;seen.add(n);remaining.delete(n);
+     if(!remaining.size)break;
+   }
+ }
+ return {moves,left:remaining.size};
+}
+const duration=()=>400/speed;
+function toast(msg,ms=2000){
+ clearTimeout(toastTimer);
+ $('toast').textContent=msg;$('toast').hidden=false;
+ toastTimer=setTimeout(()=>$('toast').hidden=true,ms);
+}
+function snapshot(){return {pos,dirt:new Set(dirt),boxes:new Set(boxes)}}
+function pause(){running=false;clearTimeout(timer)}
+function restore(state){
+ pause();pos=state.pos;dirt=new Set(state.dirt);boxes=new Set(state.boxes);done=steps=0;visited=new Set([pos]);historyPath=[pos];edits=[];
+ startState=null;preview(-1);$('toast').hidden=true;drawBot();replan();
+}
+function loadScene(){
+ const index=$('scene').selectedIndex,room=layouts[index];
+ $('house').textContent=$('scene').options[index].text;
+ map.innerHTML=sceneBase(index);
+ restore({pos:key(...room.start),dirt:toSet(room.dirt),boxes:toSet(room.boxes)});
+}
+function replan(){
+ plan=makePlan(mode,pos,dirt,boxes,visited);
+ if(!plan.length)pause();
+ drawItems();drawPath();sync();
+}
+function sync(){
+ const total=done+dirt.size,pct=total?Math.round(done*100/total):0;
+ const stuck=dirt.size>0&&!plan.length,finished=!dirt.size&&done>0;
+ $('total').textContent=total;$('steps').textContent=steps;$('done').textContent=done;
+ $('pct').textContent=pct;$('meter').setAttribute('stroke-dashoffset',100-pct);
+ $('status').textContent=stuck?'路线受阻':finished?'已完成':running?'清扫中':steps?'已暂停':total?'待机中':'等待布置';
+ $('status').dataset.kind=stuck?'warn':running||finished?'ok':'';
+ const action=running?'暂停清扫':finished?'再来一次':steps?'继续清扫':'开始清扫';
+ if($('run').textContent!==action)$('run').innerHTML=icon(running?'pause':finished?'reset':'play')+action;
+ $('run').disabled=stuck||!total;
+ $('step').disabled=running||!plan.length;
+ $('compare').disabled=!dirt.size&&!startState;
+ $('undo').disabled=!edits.length;
+ $('hint').textContent=stuck?'剩余 '+dirt.size+' 处灰尘被挡住了。用橡皮擦移走纸箱，打开一条通道。':
+ finished?'清扫完成！共走了 '+steps+' 步。点击「策略对比」查看两种策略在起始地图上的表现。':
+ tool==='box'?'点按空地摆放纸箱，机器人会重新规划路线。试试把纸箱放在虚线上。':
+ tool==='erase'?'点按灰尘或纸箱即可移除。固定家具不能移动。':
+ running?(mode==='smart'?'机器人会优先清扫实际路程最近的灰尘。你也可以在途中放纸箱，观察它怎样绕路。':'机器人按行往返，遇到家具会绕行。试试切换到智能寻路，观察路线变化。'):
+ !total?'点按地板撒下灰尘，就能开始清扫。':'点按地板撒灰尘，或切换到「放纸箱」设置障碍。点击「开始清扫」观察机器人的路线。';
+}
+function tick(){
+ if(!plan.length){pause();sync();return}
+ if(!steps)startState=snapshot();
+ edits=[];
+ pos=plan.shift();steps++;visited.add(pos);historyPath.push(pos);
+ if(dirt.delete(pos)){done++;cleanFx(pos);drawItems()}
+ if(pos===hoverCell)preview(-1);
+ drawBot(true);
+ if(!dirt.size)plan=[];
+ else if(!plan.length)plan=makePlan(mode,pos,dirt,boxes,visited);
+ if(!plan.length){
+   pause();
+   toast(dirt.size?'还有 '+dirt.size+' 处灰尘无法到达，请移开纸箱。':'全部清扫完成！共走了 '+steps+' 步。',3200);
+ }
+ drawPath();sync();
+ if(running)timer=setTimeout(tick,duration());
+}
+function toggle(){
+ if(running){pause();sync();return}
+ if(!dirt.size&&startState)restore(startState);
+ if(!plan.length)return;
+ $('toast').hidden=true;
+ running=true;tick();
+}
+function edit(k){
+ if(k===-2){toast('这里有家具或墙。切换「俯视图」可以精确选格。');return}
+ if(k<0)return;
+ if(k===pos){toast('这里是机器人的位置，请换一格。');return}
+ if(blocked.has(k)){toast('这里有固定家具或墙，请点按空地。');return}
+ const hasBox=boxes.has(k),hasSpot=dirt.has(k);
+ if(tool==='erase'&&!hasBox&&!hasSpot){toast('点按纸箱或灰尘即可擦除。');return}
+ if(tool!=='erase'&&(hasBox||hasSpot)){toast('这里已有'+(hasBox?'纸箱':'灰尘')+'，可以用橡皮擦移除。');return}
+ if(!dirt.size&&done>0){
+   restore(snapshot());
+ }
+ edits.push(snapshot());
+ if(tool==='erase'){boxes.delete(k);dirt.delete(k)}
+ else (tool==='box'?boxes:dirt).add(k);
+ preview(-1);$('toast').hidden=true;replan();
+ if(!plan.length&&dirt.size)toast('通道被堵住了！请移开纸箱。');
+}
+function choose(attr,value){
+ document.querySelectorAll('[data-'+attr+']').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset[attr]===String(value))));
+}
+$('run').onclick=toggle;
+$('step').onclick=()=>{if(!running)tick()};
+$('scene').onchange=loadScene;
+$('reset').onclick=()=>{loadScene();toast('已恢复当前地图的初始布置')};
+$('undo').onclick=()=>{
+ if(!edits.length)return;
+ const last=edits.pop();boxes=last.boxes;dirt=last.dirt;preview(-1);$('toast').hidden=true;replan();
+};
+$('trail').onclick=()=>{trails=!trails;$('trail').setAttribute('aria-checked',trails);drawPath()};
+$('view').onclick=()=>{
+ flat=!flat;map.dataset.flat=flat;$('view').setAttribute('aria-pressed',flat);
+ map.innerHTML=sceneBase($('scene').selectedIndex);
+ preview(-1);drawBot();drawPath();drawItems();
+ if(flat)toast('深色格是固定障碍，点按浅色格可以编辑。',1800);
+ else $('toast').hidden=true;
+};
+document.querySelectorAll('[data-tool]').forEach(el=>el.onclick=()=>{
+ tool=el.dataset.tool;choose('tool',tool);preview(-1);sync();
+});
+document.querySelectorAll('[data-mode]').forEach(el=>el.onclick=()=>{
+ mode=el.dataset.mode;choose('mode',mode);replan();
+});
+document.querySelectorAll('[data-speed]').forEach(el=>el.onclick=()=>{
+ speed=Number(el.dataset.speed);choose('speed',speed);
+ if(running){clearTimeout(timer);timer=setTimeout(tick,duration())}
+});
+map.addEventListener('pointermove',event=>{
+ if(event.pointerType!=='mouse')return;
+ keyboard=false;
+ const k=cellAt(event);
+ if(k!==hoverCell)preview(k);
+ map.style.cursor=k<0?'default':blocked.has(k)||k===pos?'not-allowed':'pointer';
+});
+map.addEventListener('pointerleave',()=>{if(!keyboard)preview(-1)});
+map.addEventListener('click',event=>edit(cellAt(event)));
+map.addEventListener('blur',()=>{keyboard=false;preview(-1)});
+map.addEventListener('keydown',event=>{
+ const k=hoverCell<0?pos:hoverCell;
+ if(event.key==='Enter'){event.preventDefault();edit(k);preview(k);return}
+ if(event.key===' '){event.preventDefault();if(!event.repeat)toggle();return}
+ let x=X(k),y=Y(k);
+ switch(event.key){
+   case 'ArrowRight':x++;break;
+   case 'ArrowLeft':x--;break;
+   case 'ArrowUp':y--;break;
+   case 'ArrowDown':y++;break;
+   default:return;
+ }
+ event.preventDefault();keyboard=true;
+ const selected=key(Math.max(0,Math.min(W-1,x)),Math.max(0,Math.min(H-1,y)));
+ preview(selected);
+ if(!$('hover').innerHTML)$('hover').innerHTML=at(center(selected),oval(0,0,16,10,'#ef725e',.8));
+});
+function openDialog(title,content){
+ if(running){pause();sync()}
+ $('title').textContent=title;$('copy').innerHTML=content;
+ $('dialog').showModal();
+}
+$('close').onclick=()=>$('dialog').close();
+$('dialog').addEventListener('click',e=>{
+ const r=$('dialog').getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('dialog').close();
+});
+$('info').onclick=()=>openDialog('实验指南',
+ '<h3>01　改变机器人的路线</h3><p>选「放纸箱」，在绿色虚线上放一个纸箱。虚线指向下一目标，淡绿实线记录已经走过的路。点「单步」可一次走一格。切换到「俯视图」能看清被家具遮挡的地板，深色格是固定障碍。机器人只能向上下左右四个方向移动。</p>'+
+ '<h3>02　两种策略怎样做决定？</h3><p><b>智能寻路</b>知道灰尘的位置。A* 搜索用已走的步数加上到最近目标的曼哈顿距离（横向和纵向间隔之和）来评估候选格，优先探索总分最低的格子。每次走到最近的可达灰尘，整趟路程未必最短。</p>'+
+ '<p style="margin-top:8px"><b>逐行扫描</b>从后墙开始，一行向右，下一行向左，依次走访还没扫过的可达地板。遇到障碍也用 A* 绕行。两种策略都会沿途吸走灰尘，清完即停。</p>'+
+ '<h3>03　自己做一次对比</h3><p>切换到「纸箱迷阵」，先猜哪种策略用的步数少，再点「策略对比」。模拟会跳过被完全围住的区域，并报告剩余灰尘。想自己设计地图，可以选「自由布置」。</p>'+
+ '<p style="margin-top:12px">「撤销」可以回退机器人上一步移动之后的编辑。「重置」会恢复所选地图的初始布置。键盘用户可以聚焦地图，用方向键选格、回车编辑、空格开始或暂停。</p>');
+$('compare').onclick=()=>{
+ const replay=!dirt.size&&startState;
+ const state=replay?startState:snapshot();
+ if(!state.dirt.size)return;
+ const a=simulate('smart',state),b=simulate('sweep',state),max=Math.max(1,a.moves,b.moves);
+ const diff=Math.abs(a.moves-b.moves);
+ function bar(name,v,color){
+   return '<div class="line"><b>'+name+'</b><b>'+v.moves+' 步</b></div><div class="bar"><div style="width:'+v.moves/max*100+'%;background:'+color+'"></div></div>';
+ }
+ const summary=a.left===state.dirt.size?'所有灰尘都被挡住了。请先移开纸箱。':(diff?(a.moves<b.moves?'智能寻路':'逐行扫描')+'少走了 '+diff+' 步，节省约 '+Math.round(diff/max*100)+'% 的路程。':'两种策略走的步数相同。');
+ openDialog('策略对比','<p>'+(replay?'按本轮开始时的地图和起点重新模拟。':'从机器人当前位置出发，对现有地图进行两次独立模拟。')+'两种策略面对相同的 '+state.dirt.size+' 处灰尘和 '+state.boxes.size+' 个纸箱。</p>'+
+ bar('智能寻路',a,'#139883')+bar('逐行扫描',b,'#8299be')+
+ '<p class="result">'+summary+'</p><p style="margin-top:12px">两种策略都清扫了 '+(state.dirt.size-a.left)+' 处。'+(a.left?'另有 '+a.left+' 处无法到达。':'每走一格计一步，统计到最后一处灰尘清完为止。')+'</p>'+
+ '<h3>为什么步数会变化？</h3><p>智能寻路按实际路程选择最近的目标。逐行扫描还会经过干净的地板。灰尘的分布和纸箱的位置都会影响结果。</p>');
+};
+function library(open){$('library').hidden=!open;$('workBtn').setAttribute('aria-expanded',open)}
+$('workBtn').onclick=()=>library($('library').hidden);
+document.addEventListener('click',e=>{if(!$('works').contains(e.target))library(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('library').hidden){library(false);$('workBtn').focus()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running){pause();sync()}});
+loadScene();
+</script>
+</body>
+</html>
